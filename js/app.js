@@ -1,7 +1,7 @@
-import { Engine, BRACKETS, pickOrder } from './engine.js?v=4';
-import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts } from './store.js?v=4';
-import { CLASSES } from './data.js?v=4';
-import { initials, tileStyle, glyphSvg } from './icons.js?v=4';
+import { Engine, BRACKETS, pickOrder } from './engine.js?v=5';
+import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts } from './store.js?v=5';
+import { CLASSES } from './data.js?v=5';
+import { initials, tileStyle, glyphSvg } from './icons.js?v=5';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -85,12 +85,7 @@ function renderSetup() {
   $('#modes').replaceChildren(...modes.map(m =>
     el('button', { class: S.mode === m ? 'on' : '', onclick: () => { S.mode = m; S.map = (game.maps.find(x => x.mode === m && x.in_ranked) || game.maps.find(x => x.mode === m)).name; render(); } }, m)));
   const sel = $('#map');
-  const inMode = game.maps.filter(m => m.mode === S.mode);
-  const opt = m => el('option', { value: m.name, selected: m.name === S.map }, m.name);
-  const ranked = inMode.filter(m => m.in_ranked), rest = inMode.filter(m => !m.in_ranked);
-  sel.replaceChildren(
-    el('optgroup', { label: `Ranked pool (${ranked.length})` }, ranked.map(opt)),
-    rest.length ? el('optgroup', { label: `All other ${S.mode} maps (${rest.length})` }, rest.map(opt)) : null);
+  sel.replaceChildren(...game.maps.filter(m => m.mode === S.mode).map(m => el('option', { value: m.name, selected: m.name === S.map }, m.name)));
   for (const b of $('#first').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === S.first);
   for (const b of $('#side').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === S.side);
 }
