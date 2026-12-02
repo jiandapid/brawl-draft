@@ -1,7 +1,7 @@
-import { Engine, BRACKETS, pickOrder } from './engine.js?v=7';
-import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=7';
-import { CLASSES } from './data.js?v=7';
-import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=7';
+import { Engine, BRACKETS, pickOrder } from './engine.js?v=8';
+import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=8';
+import { CLASSES } from './data.js?v=8';
+import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=8';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -190,6 +190,31 @@ const statsKey = () => `${S.bracket}|${S.map}|${[...S.picks.blue, ...S.picks.red
 
 // ---------- map card ----------
 const LAYOUT = ['Closed', 'Mixed', 'Open'];
+const mapUrl = name => `https://www.brawlbetter.com/maps/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+const PLURAL = { 'Damage Dealer': 'Damage Dealers', Tank: 'Tanks', Assassin: 'Assassins', Marksman: 'Marksmen', Artillery: 'Throwers', Controller: 'Controllers', Support: 'Supports' };
+// Plain-words summary of what gets picked and what wins on this map, from ranked games.
+function mapReadout(stats) {
+  if (!stats || !stats.mapBattles) return null;
+  const by = {};
+  let slots = 0;
+  for (const [n, v] of stats.map) {
+    const b = engine.byName.get(n); if (!b) continue;
+    const c = by[b.class] || (by[b.class] = { games: 0, wins: 0 });
+    c.games += v.games; c.wins += v.wins; slots += v.games;
+  }
+  if (slots < 30) return 'Not enough games yet to say what works here.';
+  const rows = Object.entries(by).map(([cls, v]) => ({ cls, share: v.games / slots, wr: (v.wins + 10) / (v.games + 20) }));
+  const popular = rows.filter(r => r.share >= .12).sort((a, b) => b.share - a.share).slice(0, 2);
+  const winners = rows.filter(r => r.games !== 0 && r.share >= .05).sort((a, b) => b.wr - a.wr);
+  const rare = rows.filter(r => r.share < .04).map(r => PLURAL[r.cls]);
+  const parts = [];
+  if (popular.length) parts.push(`Mostly ${popular.map(r => `${PLURAL[r.cls]} (${Math.round(r.share * 100)}% of picks)`).join(' and ')}.`);
+  if (winners[0] && winners[0].wr > .515) parts.push(`${PLURAL[winners[0].cls]} win the most (${(winners[0].wr * 100).toFixed(0)}%).`);
+  const loser = winners[winners.length - 1];
+  if (loser && loser.wr < .485) parts.push(`${PLURAL[loser.cls]} struggle (${(loser.wr * 100).toFixed(0)}%).`);
+  if (rare.length) parts.push(`Rarely seen: ${rare.join(', ')}.`);
+  return parts.join(' ');
+}
 const LAYOUT_TIP = ['Lots of walls and bushes: short range and throwers do well', 'Mix of cover and open lanes', 'Long sight lines: long range does well'];
 function renderMapCard(stats) {
   const map = mapObj(); if (!map) return;
@@ -208,11 +233,14 @@ function renderMapCard(stats) {
       best.map(b => { const br = engine.byName.get(b.n); const t = tile(b.n, br.class, true); t.title = `${b.n} · ${(b.wr * 100).toFixed(1)}% adjusted win rate`; return t; }));
   }
   const label = BRACKETS.find(b => b.id === S.bracket).label;
+  const readout = mapReadout(stats);
   card.replaceChildren(...[emblem,
     el('div', { class: 'mc-body' },
       el('div', { class: 'mc-mode' }, map.mode),
-      el('div', { class: 'mc-name' }, map.name),
+      el('div', { class: 'mc-name' }, map.name,
+        el('a', { class: 'mc-view', href: mapUrl(map.name), target: '_blank', rel: 'noopener' }, 'View map ↗')),
       meter,
+      readout ? el('div', { class: 'mc-read' }, readout) : null,
       el('div', { class: 'hint' }, stats === undefined ? 'Loading ranked stats…'
         : stats?.mapBattles ? `${stats.mapBattles.toLocaleString()} ${label} games on this map` : `No ${label} games on this map yet`)),
     top].filter(Boolean));
