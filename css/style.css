@@ -98,14 +98,17 @@ select, input[type=search] { background: var(--bg); border: 1px solid var(--line
 .cell:not(:disabled):hover .tile { transform: translateY(-2px); box-shadow: 0 4px 0 #0006, 0 0 0 2px var(--accent); }
 .cell .label { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* brawler tile: class color + initials (no game art) */
-.tile, .tile-mini { --c: var(--dim); display: grid; place-items: center; border-radius: 10px; font: 22px 'Lilita One', sans-serif; color: #fff; text-shadow: 0 2px 0 #0005;
-  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--c) 75%, white), var(--c) 55%, color-mix(in srgb, var(--c) 60%, black)); box-shadow: 0 3px 0 #0006; transition: transform .1s; }
+/* brawler tile: original class symbol + initials, colour varies per brawler (no game art) */
+.tile, .tile-mini { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 12px; color: #fff; flex: none;
+  background: radial-gradient(circle at 28% 22%, hsl(var(--h) var(--s) calc(var(--l) + 22%)), hsl(var(--h) var(--s) var(--l)) 55%, hsl(var(--h) var(--s) calc(var(--l) - 18%)));
+  box-shadow: inset 0 -4px 0 #0003, 0 3px 0 #0006; transition: transform .1s; }
 .tile { width: 64px; height: 64px; }
-.tile-mini { width: 38px; height: 38px; font-size: 15px; border-radius: 8px; flex: none; }
+.tile-mini { width: 38px; height: 38px; border-radius: 9px; }
+.tile svg, .tile-mini svg { position: absolute; width: 78%; height: 78%; right: -12%; bottom: -12%; fill: #fff; opacity: .32; transform: rotate(-12deg); }
+.tile .ini, .tile-mini .ini { position: relative; font: 22px 'Lilita One', sans-serif; text-shadow: 0 2px 0 #0006, 0 0 6px #0004; letter-spacing: .5px; }
+.tile-mini .ini { font-size: 15px; }
 .slot.ban .tile-mini { width: 34px; height: 34px; }
-[data-cls="Damage Dealer"] { --c: var(--c-dd); } [data-cls="Tank"] { --c: var(--c-tank); } [data-cls="Assassin"] { --c: var(--c-ass); }
-[data-cls="Marksman"] { --c: var(--c-mark); } [data-cls="Artillery"] { --c: var(--c-art); } [data-cls="Controller"] { --c: var(--c-ctrl); } [data-cls="Support"] { --c: var(--c-sup); }
+.seg button .cg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; fill: currentColor; }
 
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ghost { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; font-weight: 600; }

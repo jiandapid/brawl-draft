@@ -1,6 +1,7 @@
 import { Engine, BRACKETS, pickOrder } from './engine.js';
 import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts } from './store.js';
 import { CLASSES } from './data.js';
+import { initials, tileStyle, glyphSvg } from './icons.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -13,8 +14,12 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
   return e;
 };
-const initials = n => n.replace(/[^A-Za-z0-9 &-]/g, '').split(/[\s-]+/).filter(w => w !== '&').map(w => w[0]).join('').slice(0, 2).toUpperCase() || n.slice(0, 2);
-const tile = (name, cls, mini = false) => el('div', { class: mini ? 'tile-mini' : 'tile', 'data-cls': cls }, initials(name));
+const tile = (name, cls, mini = false) => {
+  const t = el('div', { class: mini ? 'tile-mini' : 'tile', 'data-cls': cls, style: tileStyle(name, cls), title: `${name} · ${cls}` });
+  t.innerHTML = glyphSvg(cls);
+  t.append(el('span', { class: 'ini' }, initials(name)));
+  return t;
+};
 const other = t => (t === 'blue' ? 'red' : 'blue');
 const pct = x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}`;
 
@@ -78,9 +83,14 @@ function renderSetup() {
     el('button', { class: S.bracket === b.id ? 'on' : '', onclick: () => { S.bracket = b.id; localStorage.setItem('dl.bracket', b.id); render(); } }, b.label)));
   const modes = [...new Set(game.maps.map(m => m.mode))];
   $('#modes').replaceChildren(...modes.map(m =>
-    el('button', { class: S.mode === m ? 'on' : '', onclick: () => { S.mode = m; S.map = game.maps.find(x => x.mode === m).name; render(); } }, m)));
+    el('button', { class: S.mode === m ? 'on' : '', onclick: () => { S.mode = m; S.map = (game.maps.find(x => x.mode === m && x.in_ranked) || game.maps.find(x => x.mode === m)).name; render(); } }, m)));
   const sel = $('#map');
-  sel.replaceChildren(...game.maps.filter(m => m.mode === S.mode).map(m => el('option', { value: m.name, selected: m.name === S.map }, m.name)));
+  const inMode = game.maps.filter(m => m.mode === S.mode);
+  const opt = m => el('option', { value: m.name, selected: m.name === S.map }, m.name);
+  const ranked = inMode.filter(m => m.in_ranked), rest = inMode.filter(m => !m.in_ranked);
+  sel.replaceChildren(
+    el('optgroup', { label: `Ranked pool (${ranked.length})` }, ranked.map(opt)),
+    rest.length ? el('optgroup', { label: `All other ${S.mode} maps (${rest.length})` }, rest.map(opt)) : null);
   for (const b of $('#first').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === S.first);
   for (const b of $('#side').querySelectorAll('[data-v]')) b.classList.toggle('on', b.dataset.v === S.side);
 }
@@ -154,7 +164,8 @@ function drawSuggestions(stats) {
   $('#suggest-title').textContent = title;
   $('#suggest-hint').textContent = stats === undefined ? `${label} · ${S.map} · loading ranked stats…`
     : games ? `${label} · ${S.map} · ${games.toLocaleString()} ranked games`
-    : `${label} · ${S.map} · no ranked games collected yet, using rule-based estimates`;
+    : mapObj()?.in_ranked ? `${label} · ${S.map} · no ranked games collected yet, using rule-based estimates`
+    : `${S.map} isn't in the ranked pool right now, so these are rule-based estimates`;
 
   list.replaceChildren(...rows.slice(0, 9).map((r, i) => el('li', {},
     el('button', { class: 'sugg', onclick: () => choose(r.name) },
@@ -248,7 +259,8 @@ async function renderTiers() {
   $('#tiers-title').textContent = `${S.map} · ${map.mode} · ${label}`;
   $('#tiers-hint').textContent = stats?.mapBattles
     ? `From ${stats.mapBattles.toLocaleString()} ${label} ranked games on this map. Win rates are adjusted for small samples.`
-    : 'No ranked games collected for this map and rank yet, so this ranking is rule-based. It fills in automatically as the collector runs.';
+    : map.in_ranked ? 'No ranked games collected for this map and rank yet, so this ranking is rule-based. It fills in automatically as the collector runs.'
+    : 'This map isn\'t in the ranked pool right now, so this ranking is rule-based. If it rotates into ranked, real stats will appear automatically.';
   const cut = [.06, .2, .45, .75, 1].map(f => Math.ceil(rows.length * f));
   const tiers = ['S', 'A', 'B', 'C', 'D'];
   let start = 0;
@@ -295,7 +307,8 @@ function render() {
 async function init() {
   game = await loadGameData();
   engine = new Engine(game);
-  S.mode = game.maps[0].mode; S.map = game.maps[0].name;
+  const firstRanked = game.maps.find(m => m.in_ranked) || game.maps[0];
+  S.mode = firstRanked.mode; S.map = firstRanked.name;
 
   const id = new URLSearchParams(location.search).get('d');
   if (id) {

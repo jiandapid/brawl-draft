@@ -1,6 +1,6 @@
 // Supabase access. The publishable key is safe to ship in the browser:
 // row-level security only allows reading game data/stats and saving drafts.
-import { BRAWLERS, MAPS, COUNTERS } from './data.js';
+import { BRAWLERS, MAPS, OTHER_MAPS, COUNTERS } from './data.js';
 
 export const SUPABASE_URL = 'https://vqeawerdldxtdzjlzkmn.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_Ljk7D4vYS9DN7sM50W1LOg_JPJfzi8R';
@@ -32,7 +32,7 @@ export async function loadGameData() {
   try {
     const [brawlers, maps, counters] = await Promise.all([
       all(sb => sb.from('brawlers').select('name,class,range,tags').order('name')),
-      all(sb => sb.from('maps').select('name,mode,openness,in_ranked').eq('in_ranked', true).order('mode').order('name')),
+      all(sb => sb.from('maps').select('name,mode,openness,in_ranked').order('mode').order('in_ranked', { ascending: false }).order('name')),
       all(sb => sb.from('counters').select('brawler,beats,weight')),
     ]);
     if (!brawlers.length || !maps.length) throw new Error('empty');
@@ -41,7 +41,8 @@ export async function loadGameData() {
     console.warn('Supabase unavailable, using bundled data', e);
     return {
       brawlers: BRAWLERS.map(([name, cls, range, tags]) => ({ name, class: cls, range, tags })).sort((a, b) => a.name.localeCompare(b.name)),
-      maps: MAPS.map(([name, mode, openness]) => ({ name, mode, openness, in_ranked: true })),
+      maps: [...MAPS.map(([name, mode, openness]) => ({ name, mode, openness, in_ranked: true })),
+             ...OTHER_MAPS.map(([name, mode, openness]) => ({ name, mode, openness, in_ranked: false }))],
       counters: COUNTERS.map(([brawler, beats, weight]) => ({ brawler, beats, weight })),
       live: false,
     };
