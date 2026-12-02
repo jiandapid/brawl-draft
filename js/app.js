@@ -1,7 +1,7 @@
-import { Engine, BRACKETS, pickOrder } from './engine.js?v=5';
-import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts } from './store.js?v=5';
-import { CLASSES } from './data.js?v=5';
-import { initials, tileStyle, glyphSvg } from './icons.js?v=5';
+import { Engine, BRACKETS, pickOrder } from './engine.js?v=6';
+import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=6';
+import { CLASSES } from './data.js?v=6';
+import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=6';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -123,7 +123,7 @@ function renderTurn() {
   if (!t) { who = el('span', { class: 'who' }, 'Draft complete'); what = ''; }
   else if (S.phase === 'ban') {
     who = el('span', { class: `who ${t}` }, `${t === 'blue' ? 'Blue' : 'Red'} bans`);
-    what = t === S.side ? `Your team's ban ${S.bans[t].length + 1} of 3` : `Enter the enemy's bans (${S.bans[t].length + 1} of 3) once revealed`;
+    what = t === S.side ? `Your team's ban ${S.bans[t].length + 1} of 3 · pick from the grid below` : `Enter the enemy's bans (${S.bans[t].length + 1} of 3) once revealed`;
   } else {
     const n = order().slice(0, pickIndex() + 1).filter(x => x === t).length;
     const take = pickIndex() === 0 || pickIndex() === 5 ? 1 : 2;
@@ -139,15 +139,12 @@ function drawSuggestions(stats) {
   const list = $('#suggestions');
   const t = curTeam();
   const map = mapObj();
-  $('.suggest').classList.toggle('hidden', !t);
-  if (!t) { list.replaceChildren(); return; }
+  $('.suggest').classList.toggle('hidden', !t || S.phase === 'ban');
+  if (!t || S.phase === 'ban') { list.replaceChildren(); return; }
   engine.setStats(stats);
   const allies = S.picks[t], enemies = S.picks[other(t)];
   let rows, title;
-  if (S.phase === 'ban') {
-    rows = engine.suggestBans({ map, unavailable: unavailable() });
-    title = 'Ban suggestions';
-  } else {
+  {
     rows = engine.suggest({
       map, allies, enemies, unavailable: unavailable(),
       isFirstPick: pickIndex() === 0, isLastPick: pickIndex() === 5,
@@ -175,18 +172,47 @@ function drawSuggestions(stats) {
 
 async function renderSuggestions() {
   const token = ++renderToken;
-  const t = curTeam();
   // Draw straight away with whatever stats we already have, then refine.
-  drawSuggestions(lastStats.key === statsKey() ? lastStats.value : undefined);
-  if (!t) return;
+  const cached = lastStats.key === statsKey() ? lastStats.value : undefined;
+  drawSuggestions(cached); renderMapCard(cached);
   const names = [...new Set([...S.picks.blue, ...S.picks.red])];
   const stats = await statsFor(S.bracket, S.map, names);
   if (token !== renderToken) return;
   lastStats = { key: statsKey(), value: stats };
-  drawSuggestions(stats);
+  drawSuggestions(stats); renderMapCard(stats);
 }
 let lastStats = { key: null, value: undefined };
 const statsKey = () => `${S.bracket}|${S.map}|${[...S.picks.blue, ...S.picks.red].join(',')}`;
+
+// ---------- map card ----------
+const LAYOUT = ['Closed', 'Mixed', 'Open'];
+const LAYOUT_TIP = ['Lots of walls and bushes: short range and throwers do well', 'Mix of cover and open lanes', 'Long sight lines: long range does well'];
+function renderMapCard(stats) {
+  const map = mapObj(); if (!map) return;
+  const card = $('#mapcard');
+  card.style.setProperty('--mh', modeHue(map.mode));
+  const emblem = el('div', { class: 'mc-emblem' }); emblem.innerHTML = modeSvg(map.mode);
+  const meter = el('div', { class: 'mc-meter', title: LAYOUT_TIP[map.openness] },
+    [0, 1, 2].map(i => el('i', { class: i <= map.openness ? 'on' : '' })), el('span', {}, `${LAYOUT[map.openness]} layout`));
+  let top = null;
+  if (stats && stats.mapBattles) {
+    engine.setStats(stats);
+    const best = [...stats.map.entries()].filter(([n]) => engine.byName.has(n))
+      .map(([n, v]) => ({ n, wr: engine.dataMap(n).wr, g: v.games })).filter(x => x.g >= 3)
+      .sort((a, b) => b.wr - a.wr).slice(0, 3);
+    if (best.length) top = el('div', { class: 'mc-top' }, el('span', { class: 'hint' }, 'Top here'),
+      best.map(b => { const br = engine.byName.get(b.n); const t = tile(b.n, br.class, true); t.title = `${b.n} · ${(b.wr * 100).toFixed(1)}% adjusted win rate`; return t; }));
+  }
+  const label = BRACKETS.find(b => b.id === S.bracket).label;
+  card.replaceChildren(...[emblem,
+    el('div', { class: 'mc-body' },
+      el('div', { class: 'mc-mode' }, map.mode),
+      el('div', { class: 'mc-name' }, map.name),
+      meter,
+      el('div', { class: 'hint' }, stats === undefined ? 'Loading ranked stats…'
+        : stats?.mapBattles ? `${stats.mapBattles.toLocaleString()} ${label} games on this map` : `No ${label} games on this map yet`)),
+    top].filter(Boolean));
+}
 
 // ---------- pool ----------
 function renderPool() {
@@ -346,6 +372,20 @@ async function init() {
 
   render();
   renderStatus();
+
+  // Keep stats fresh without reloading: the collector adds games every hour.
+  let lastRefresh = Date.now();
+  const refresh = () => {
+    lastRefresh = Date.now();
+    clearStatsCache(); lastStats = { key: null, value: undefined };
+    renderStatus();
+    if (S.view === 'draft') { renderSuggestions(); if (pickIndex() === 6) renderSummary(); }
+    else if (S.view === 'tiers') renderTiers();
+  };
+  setInterval(refresh, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastRefresh > 2 * 60 * 1000) refresh();
+  });
 }
 
 init();

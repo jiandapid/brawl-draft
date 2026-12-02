@@ -36,3 +36,16 @@ export function tileStyle(name, cls) {
 export function glyphSvg(cls) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[cls] || ''}</svg>`;
 }
+
+// Original mode symbols for the map card
+const MODE_GLYPHS = {
+  'Gem Grab': '<path d="M7 3h10l5 6-10 13L2 9z"/>',
+  'Brawl Ball': '<path fill-rule="evenodd" d="M12 2a10 10 0 110 20 10 10 0 010-20zm0 5.2l-3.6 2.6 1.4 4.2h4.4l1.4-4.2z"/>',
+  'Heist': '<path fill-rule="evenodd" d="M4 3h16a2 2 0 012 2v13a2 2 0 01-2 2h-1v2h-3v-2H8v2H5v-2H4a2 2 0 01-2-2V5a2 2 0 012-2zm8 4a4.5 4.5 0 100 9 4.5 4.5 0 000-9zm0 2.5a2 2 0 110 4 2 2 0 010-4z"/>',
+  'Bounty': '<path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5L7 14l-5.3-5 7.2-.9z"/>',
+  'Hot Zone': '<path fill-rule="evenodd" d="M12 2a10 10 0 110 20 10 10 0 010-20zm0 3a7 7 0 100 14 7 7 0 000-14zm0 3a4 4 0 110 8 4 4 0 010-8z"/>',
+  'Knockout': '<path d="M13.5 1L4 13.5h6.5L9 23l11-13.5h-6.8z"/>',
+};
+const MODE_HUE = { 'Gem Grab': 280, 'Brawl Ball': 210, 'Heist': 330, 'Bounty': 45, 'Hot Zone': 8, 'Knockout': 25 };
+export function modeSvg(mode) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${MODE_GLYPHS[mode] || ''}</svg>`; }
+export function modeHue(mode) { return MODE_HUE[mode] ?? 230; }
