@@ -1,7 +1,7 @@
-import { Engine, BRACKETS, pickOrder } from './engine.js';
-import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts } from './store.js';
-import { CLASSES } from './data.js';
-import { initials, tileStyle, glyphSvg } from './icons.js';
+import { Engine, BRACKETS, pickOrder } from './engine.js?v=3';
+import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts } from './store.js?v=3';
+import { CLASSES } from './data.js?v=3';
+import { initials, tileStyle, glyphSvg } from './icons.js?v=3';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
