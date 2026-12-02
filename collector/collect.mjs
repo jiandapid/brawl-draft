@@ -99,10 +99,10 @@ function parseBattle(item, ownerTag) {
 const toIso = s => s.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/, '$1-$2-$3T$4:$5:$6');
 
 async function seedFromRankings() {
-  const players = [];
+  const seen = new Set(), players = [];
   for (const country of ['global', 'US', 'BR', 'DE', 'FR', 'KR', 'JP', 'MX', 'ES', 'TR']) {
     const res = await bs(`/rankings/${country}/players?limit=200`);
-    for (const p of res?.items || []) players.push({ tag: p.tag, rank: null });
+    for (const p of res?.items || []) if (!seen.has(p.tag)) { seen.add(p.tag); players.push({ tag: p.tag, rank: null }); }
   }
   console.log(`Seeding ${players.length} players from trophy rankings`);
   await sb('ingest_battles', { p_key: INGEST, p_battles: [], p_players: players });
