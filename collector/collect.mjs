@@ -8,7 +8,7 @@
 //                 use https://api.brawlstars.com/v1 if the key allows your own IP
 //   INGEST_KEY    secret that lets this script write to Supabase
 //   SUPABASE_URL, SUPABASE_ANON_KEY  (defaults below are the public project values)
-//   MAX_PLAYERS   players to crawl per run (default 400)
+//   MAX_PLAYERS   players to crawl per run (default 1200)
 //
 // Node 18+; no dependencies.
 
@@ -17,7 +17,7 @@ const KEY = process.env.BS_API_KEY;
 const INGEST = process.env.INGEST_KEY;
 const SB_URL = process.env.SUPABASE_URL || 'https://vqeawerdldxtdzjlzkmn.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_Ljk7D4vYS9DN7sM50W1LOg_JPJfzi8R';
-const MAX_PLAYERS = +(process.env.MAX_PLAYERS || 400);
+const MAX_PLAYERS = +(process.env.MAX_PLAYERS || 1200);
 const CONCURRENCY = 6;
 
 if (!KEY || !INGEST) {

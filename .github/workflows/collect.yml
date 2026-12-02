@@ -7,7 +7,7 @@ on:
     inputs:
       max_players:
         description: Players to crawl this run
-        default: '400'
+        default: '1200'
 
 concurrency:
   group: collect
@@ -26,5 +26,5 @@ jobs:
         env:
           BS_API_KEY: ${{ secrets.BS_API_KEY }}
           INGEST_KEY: ${{ secrets.INGEST_KEY }}
-          MAX_PLAYERS: ${{ github.event.inputs.max_players || '400' }}
+          MAX_PLAYERS: ${{ github.event.inputs.max_players || '1200' }}
         run: node collector/collect.mjs

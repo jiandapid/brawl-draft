@@ -276,8 +276,9 @@ async function renderStatus() {
   const total = rows.reduce((s, r) => s + Number(r.battles), 0);
   const by = Object.fromEntries(rows.map(r => [r.bracket, Number(r.battles)]));
   st.classList.toggle('ok', total > 0);
+  st.title = 'Ranked games collected so far (updated every hour)';
   st.replaceChildren(el('span', { class: 'dot' }),
-    total ? `${BRACKETS.map(b => `${b.label[0]} ${(by[b.id] || 0).toLocaleString()}`).join(' · ')} games` : 'No ranked data yet');
+    total ? BRACKETS.map(b => `${b.label} ${(by[b.id] || 0).toLocaleString()}`).join(' · ') + ' games' : 'No ranked data yet');
 }
 
 function render() {
