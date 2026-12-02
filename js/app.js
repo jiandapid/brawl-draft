@@ -1,7 +1,7 @@
-import { Engine, BRACKETS, pickOrder } from './engine.js?v=9';
-import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=9';
-import { CLASSES } from './data.js?v=9';
-import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=9';
+import { Engine, BRACKETS, pickOrder } from './engine.js?v=10';
+import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=10';
+import { CLASSES, MAP_NOTES } from './data.js?v=10';
+import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=10';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -240,7 +240,8 @@ function renderMapCard(stats) {
       el('div', { class: 'mc-name' }, map.name,
         el('a', { class: 'mc-view', href: mapUrl(map.name), target: '_blank', rel: 'noopener' }, 'View map ↗')),
       meter,
-      readout ? el('div', { class: 'mc-read' }, readout) : null,
+      MAP_NOTES[map.name] ? el('div', { class: 'mc-read' }, el('b', {}, 'Layout: '), MAP_NOTES[map.name].text, el('span', { class: 'hint' }, ` (${MAP_NOTES[map.name].src})`)) : null,
+      readout ? el('div', { class: 'mc-read' }, el('b', {}, 'What wins: '), readout) : null,
       el('div', { class: 'hint' }, stats === undefined ? 'Loading ranked stats…'
         : stats?.mapBattles ? `${stats.mapBattles.toLocaleString()} ${label} games on this map` : `No ${label} games on this map yet`)),
     top].filter(Boolean));

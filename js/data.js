@@ -293,3 +293,10 @@ export const COUNTERS = [
   ['Shelly','Gigi',2],['Gale','Gigi',2],['Shelly','Nori',2],['Emz','Nori',2],
   ['Jessie','Mortis',1],['Pam','Leon',1],['Squeak','Bull',1],['Tara','Leon',2],
 ];
+
+// Layout notes from written guides (paraphrased). Only maps with a real source are listed.
+export const MAP_NOTES = {
+  'Hard Rock Mine': { text: 'Walled gem mine in the middle with thick bushes down both sides. Control the centre and punish anyone who pushes too far.', src: 'Timesaver.gg' },
+  "Belle's Rock": { text: 'Walls to hide behind and long lanes to poke down: a wall-and-poke map.', src: 'Timesaver.gg' },
+  'Bridge Too Far': { text: 'Long lanes lined with walls; you chip your way toward the safe rather than rushing it.', src: 'Timesaver.gg' },
+};

@@ -1,6 +1,6 @@
 // Supabase access. The publishable key is safe to ship in the browser:
 // row-level security only allows reading game data/stats and saving drafts.
-import { BRAWLERS, MAPS, COUNTERS } from './data.js?v=9';
+import { BRAWLERS, MAPS, COUNTERS } from './data.js?v=10';
 
 export const SUPABASE_URL = 'https://vqeawerdldxtdzjlzkmn.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_Ljk7D4vYS9DN7sM50W1LOg_JPJfzi8R';
