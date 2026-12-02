@@ -1,7 +1,7 @@
-import { Engine, BRACKETS, pickOrder } from './engine.js?v=6';
-import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=6';
-import { CLASSES } from './data.js?v=6';
-import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=6';
+import { Engine, BRACKETS, pickOrder } from './engine.js?v=7';
+import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=7';
+import { CLASSES } from './data.js?v=7';
+import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=7';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -123,7 +123,7 @@ function renderTurn() {
   if (!t) { who = el('span', { class: 'who' }, 'Draft complete'); what = ''; }
   else if (S.phase === 'ban') {
     who = el('span', { class: `who ${t}` }, `${t === 'blue' ? 'Blue' : 'Red'} bans`);
-    what = t === S.side ? `Your team's ban ${S.bans[t].length + 1} of 3 · pick from the grid below` : `Enter the enemy's bans (${S.bans[t].length + 1} of 3) once revealed`;
+    what = t === S.side ? `Your team's ban ${S.bans[t].length + 1} of 3` : `Enter the enemy's bans (${S.bans[t].length + 1} of 3) once revealed`;
   } else {
     const n = order().slice(0, pickIndex() + 1).filter(x => x === t).length;
     const take = pickIndex() === 0 || pickIndex() === 5 ? 1 : 2;
@@ -139,17 +139,21 @@ function drawSuggestions(stats) {
   const list = $('#suggestions');
   const t = curTeam();
   const map = mapObj();
-  $('.suggest').classList.toggle('hidden', !t || S.phase === 'ban');
-  if (!t || S.phase === 'ban') { list.replaceChildren(); return; }
+  $('.suggest').classList.toggle('hidden', !t);
+  if (!t) { list.replaceChildren(); return; }
   engine.setStats(stats);
   const allies = S.picks[t], enemies = S.picks[other(t)];
   let rows, title;
-  {
+  if (S.phase === 'ban') {
+    // Never suggests anything already banned or picked.
+    rows = engine.suggestBans({ map, unavailable: unavailable() });
+    title = t === S.side ? 'Recommended bans' : 'Likely enemy bans';
+  } else {
     rows = engine.suggest({
       map, allies, enemies, unavailable: unavailable(),
       isFirstPick: pickIndex() === 0, isLastPick: pickIndex() === 5,
     });
-    title = t === S.side ? 'Best picks for you' : 'Likely enemy picks';
+    title = t === S.side ? 'Recommended picks' : 'Likely enemy picks';
   }
   const games = stats?.mapBattles || 0;
   const label = BRACKETS.find(b => b.id === S.bracket).label;
