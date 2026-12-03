@@ -141,12 +141,12 @@ export const MAPS = [
   ['New Horizons','Knockout',2],
   ['Out in the Open','Knockout',2],
   ['Dueling Beetles','Hot Zone',1],
-  ['Open Business','Hot Zone',1],
+  ['Open Business','Hot Zone',2],
   ['Parallel Plays','Hot Zone',1],
   ['Ring of Fire','Hot Zone',0],
   ['Bridge Too Far','Heist',1],
   ['Hot Potato','Heist',0],
-  ['Kaboom Canyon','Heist',1],
+  ['Kaboom Canyon','Heist',2],
   ['Safe Zone','Heist',2],
   ['Dry Season','Bounty',2],
   ['Hideout','Bounty',0],
@@ -294,9 +294,37 @@ export const COUNTERS = [
   ['Jessie','Mortis',1],['Pam','Leon',1],['Squeak','Bull',1],['Tara','Leon',2],
 ];
 
-// Layout notes from written guides (paraphrased). Only maps with a real source are listed.
+// Layout notes, rewritten in our own words from the Brawl Stars Wiki map pages and
+// Timesaver.gg. Only maps with a written source are listed.
+const W = 'Brawl Stars Wiki', T = 'Timesaver.gg';
 export const MAP_NOTES = {
-  'Hard Rock Mine': { text: 'Walled gem mine in the middle with thick bushes down both sides. Control the centre and punish anyone who pushes too far.', src: 'Timesaver.gg' },
-  "Belle's Rock": { text: 'Walls to hide behind and long lanes to poke down: a wall-and-poke map.', src: 'Timesaver.gg' },
-  'Bridge Too Far': { text: 'Long lanes lined with walls; you chip your way toward the safe rather than rushing it.', src: 'Timesaver.gg' },
+  // Gem Grab
+  'Double Swoosh': { text: 'Curving bush lanes run down both sides, good for ambushes. Near the mid openings, walls shield the bushes from direct fire.', src: W },
+  'Gem Fort': { text: 'The mine sits in a walled box with only four ways in, two of them beside bushy lanes. Those bush lanes link across the map, so whoever owns them owns the flanks.', src: W },
+  'Hard Rock Mine': { text: 'Walled mine in the middle with thick bushes down both flanks. Control the centre and punish anyone who pushes too far.', src: T },
+  'Undermine': { text: 'Open middle with bush-heavy left and right sides. Walls split the middle from the top and bottom but give little real cover.', src: W },
+  // Brawl Ball
+  'Center Stage': { text: 'Bushes ring the centre, with fences on the sides. Side lanes have thinner bush strips, and each goal can be reached two ways.', src: W },
+  'Pinball Dreams': { text: 'Very open centre. Fences on the sides split the map in two, and the way into each goal widens as you get closer.', src: W },
+  'Sneaky Fields': { text: 'Bushes shaped like an H surround the ball in the middle. Each team spawns behind a small barrier.', src: W },
+  'Triple Dribble': { text: 'Small bush clumps around the ball. L-shaped walls guard each goal with barrels blocking straight shots, and big square walls line the side lanes.', src: W },
+  // Knockout
+  "Belle's Rock": { text: 'Walls to hide behind and long lanes to poke down: a wall-and-poke map.', src: T },
+  'Flaring Phoenix': { text: 'Water on each side, half covered by bushes, then walls and more bushes. Two small wall clusters sit in the middle.', src: W },
+  'New Horizons': { text: 'A walled block in the centre with bushes behind it. Water sits in front of the corner walls, with crates in all four corners.', src: W },
+  'Out in the Open': { text: 'Mostly open middle with only a few bushes and walls, and a jump pad beside each spawn.', src: W },
+  // Hot Zone
+  'Dueling Beetles': { text: 'One zone in the centre, reached by four narrow lanes and two bush entrances. Spawns are tight and lanes get tighter toward the zone.', src: W },
+  'Open Business': { text: 'One zone with little cover around it. Bush strips run halfway up the sides, and the main walls sit close to the zone, leaving one side open.', src: W },
+  'Ring of Fire': { text: 'One tight zone. Big bush clusters fill most of the centre lane, with L-shaped water; open overall but with a few strong spots.', src: W },
+  // Heist
+  'Bridge Too Far': { text: 'Long lanes lined with walls; you chip your way toward the safe rather than rushing it.', src: T },
+  'Hot Potato': { text: 'A diagonal bush strip through the middle, and side walls that split it into more lanes. The outer lanes merge halfway and open straight onto the safe.', src: W },
+  'Kaboom Canyon': { text: 'Mostly open with walls only around the edges. Bushes curve around each safe, plus one bush patch in the centre.', src: W },
+  'Safe Zone': { text: 'The safes have almost no protection from long shots, and only the middle lane leads to them. Bushes line the middle, with water beside the side lanes.', src: W },
+  // Bounty
+  'Dry Season': { text: 'Almost no cover: thin barriers and a few bushes at the sides and back. The centre star is the most exposed spot.', src: W },
+  'Hideout': { text: 'Fence clusters with bushes beside them, and big walls with bushes in the middle. The side lanes are mostly empty.', src: W },
+  'Layer Cake': { text: 'Four rows of wall clumps with bushes between them, two per team, separated by open ground. The star sits in the open between the front rows.', src: W },
+  'Shooting Star': { text: 'Very open with few walls. Near the centre star are two ponds with some walls and bushes beside them.', src: W },
 };

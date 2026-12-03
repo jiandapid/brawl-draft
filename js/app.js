@@ -1,7 +1,7 @@
-import { Engine, BRACKETS, pickOrder } from './engine.js?v=10';
-import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=10';
-import { CLASSES, MAP_NOTES } from './data.js?v=10';
-import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=10';
+import { Engine, BRACKETS, pickOrder } from './engine.js?v=11';
+import { loadGameData, statsFor, dataStatus, saveDraft, loadDraft, recentDrafts, clearStatsCache } from './store.js?v=11';
+import { CLASSES, MAP_NOTES } from './data.js?v=11';
+import { initials, tileStyle, glyphSvg, modeSvg, modeHue } from './icons.js?v=11';
 
 const $ = s => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -25,6 +25,7 @@ const pct = x => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}`;
 
 let engine, game;
 const S = {
+  meta: null, // null = current meta
   bracket: localStorage.getItem('dl.bracket') || 'mythic',
   mode: null, map: null,
   first: 'blue', side: localStorage.getItem('dl.side') || 'blue',
@@ -34,6 +35,14 @@ const S = {
   view: 'draft',
 };
 let renderToken = 0;
+// The selected meta and the one before it (used as a starting point for a new meta).
+const metaIds = () => {
+  const list = game.metas || [];
+  const i = Math.max(0, list.findIndex(m => m.id === S.meta));
+  return [list[i]?.id ?? null, list[i + 1]?.id ?? null];
+};
+const getStats = names => { const [m, prev] = metaIds(); return statsFor(m, prev, S.bracket, S.map, names); };
+const metaLabel = () => { const list = game.metas || []; const m = list.find(x => x.id === metaIds()[0]); if (!m) return ''; return m === list[0] ? 'current meta' : `meta “${m.name}”`; };
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
@@ -79,6 +88,10 @@ function reset() {
 
 // ---------- setup bar ----------
 function renderSetup() {
+  const ms = $('#meta'); const list = game.metas || [];
+  ms.closest('.field').classList.toggle('hidden', !list.length);
+  ms.replaceChildren(...list.map((m, i) => el('option', { value: m.id, selected: m.id === metaIds()[0] },
+    `${i === 0 ? 'Current: ' : ''}${m.name} (from ${new Date(m.starts_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })})`)));
   const br = $('#bracket'); br.replaceChildren(...BRACKETS.map(b =>
     el('button', { class: S.bracket === b.id ? 'on' : '', onclick: () => { S.bracket = b.id; localStorage.setItem('dl.bracket', b.id); render(); } }, b.label)));
   const modes = [...new Set(game.maps.map(m => m.mode))];
@@ -159,7 +172,7 @@ function drawSuggestions(stats) {
   const label = BRACKETS.find(b => b.id === S.bracket).label;
   $('#suggest-title').textContent = title;
   $('#suggest-hint').textContent = stats === undefined ? `${label} · ${S.map} · loading ranked stats…`
-    : games ? `${label} · ${S.map} · ${games.toLocaleString()} ranked games`
+    : games ? `${label} · ${S.map} · ${games.toLocaleString()} ranked games this meta`
     : mapObj()?.in_ranked ? `${label} · ${S.map} · no ranked games collected yet, using rule-based estimates`
     : `${S.map} isn't in the ranked pool right now, so these are rule-based estimates`;
 
@@ -180,13 +193,13 @@ async function renderSuggestions() {
   const cached = lastStats.key === statsKey() ? lastStats.value : undefined;
   drawSuggestions(cached); renderMapCard(cached);
   const names = [...new Set([...S.picks.blue, ...S.picks.red])];
-  const stats = await statsFor(S.bracket, S.map, names);
+  const stats = await getStats(names);
   if (token !== renderToken) return;
   lastStats = { key: statsKey(), value: stats };
   drawSuggestions(stats); renderMapCard(stats);
 }
 let lastStats = { key: null, value: undefined };
-const statsKey = () => `${S.bracket}|${S.map}|${[...S.picks.blue, ...S.picks.red].join(',')}`;
+const statsKey = () => `${S.meta}|${S.bracket}|${S.map}|${[...S.picks.blue, ...S.picks.red].join(',')}`;
 
 // ---------- map card ----------
 const LAYOUT = ['Closed', 'Mixed', 'Open'];
@@ -265,7 +278,7 @@ async function renderSummary() {
   const box = $('#summary');
   if (pickIndex() < 6) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
-  const stats = await statsFor(S.bracket, S.map, [...S.picks.blue, ...S.picks.red]);
+  const stats = await getStats([...S.picks.blue, ...S.picks.red]);
   engine.setStats(stats);
   const p = engine.evaluate(mapObj(), S.picks.blue, S.picks.red);
   const notes = [];
@@ -283,7 +296,7 @@ async function renderSummary() {
     save.disabled = true; save.textContent = 'Saving…';
     try {
       const id = await saveDraft({
-        title: title.value.trim() || null, map_name: S.map, bracket: S.bracket, first_pick: S.first,
+        title: title.value.trim() || null, map_name: S.map, bracket: S.bracket, first_pick: S.first, meta_id: metaIds()[0],
         blue_bans: S.bans.blue, red_bans: S.bans.red, blue_picks: S.picks.blue, red_picks: S.picks.red,
       });
       const url = `${location.origin}${location.pathname}?d=${id}`;
@@ -306,11 +319,11 @@ async function renderSummary() {
 // ---------- tier list ----------
 async function renderTiers() {
   const map = mapObj();
-  const stats = await statsFor(S.bracket, S.map, []);
+  const stats = await getStats([]);
   engine.setStats(stats);
   const rows = engine.tierList(map);
   const label = BRACKETS.find(b => b.id === S.bracket).label;
-  $('#tiers-title').textContent = `${S.map} · ${map.mode} · ${label}`;
+  $('#tiers-title').textContent = `${S.map} · ${map.mode} · ${label} · ${metaLabel()}`;
   $('#tiers-hint').textContent = stats?.mapBattles
     ? `From ${stats.mapBattles.toLocaleString()} ${label} ranked games on this map. Win rates are adjusted for small samples.`
     : map.in_ranked ? 'No ranked games collected for this map and rank yet, so this ranking is rule-based. It fills in automatically as the collector runs.'
@@ -337,7 +350,7 @@ async function renderSaved() {
 }
 
 async function renderStatus() {
-  const rows = await dataStatus();
+  const rows = await dataStatus(metaIds()[0]);
   const st = $('#status');
   const total = rows.reduce((s, r) => s + Number(r.battles), 0);
   const by = Object.fromEntries(rows.map(r => [r.bracket, Number(r.battles)]));
@@ -370,7 +383,7 @@ async function init() {
       const d = await loadDraft(id);
       if (d) {
         Object.assign(S, {
-          bracket: d.bracket, map: d.map_name, mode: game.maps.find(m => m.name === d.map_name)?.mode || S.mode,
+          bracket: d.bracket, meta: d.meta_id ?? null, map: d.map_name, mode: game.maps.find(m => m.name === d.map_name)?.mode || S.mode,
           first: d.first_pick, bans: { blue: d.blue_bans, red: d.red_bans }, picks: { blue: d.blue_picks, red: d.red_picks },
           phase: d.blue_bans.length + d.red_bans.length === 6 ? 'pick' : 'pick',
         });
@@ -383,6 +396,7 @@ async function init() {
   }
 
   $('#map').addEventListener('change', e => { S.map = e.target.value; render(); });
+  $('#meta').addEventListener('change', e => { const id = +e.target.value; S.meta = id === game.metas?.[0]?.id ? null : id; lastStats = { key: null, value: undefined }; render(); renderStatus(); });
   $('#first').addEventListener('click', e => {
     if (e.target.id === 'coin') { S.first = Math.random() < .5 ? 'blue' : 'red'; toast(`${S.first === 'blue' ? 'Blue' : 'Red'} picks first`); }
     else if (e.target.dataset.v) S.first = e.target.dataset.v;

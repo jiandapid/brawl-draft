@@ -107,10 +107,13 @@ export class Engine {
     const st = this.stats; if (!st) return null;
     const m = st.map.get(name) || { games: 0, wins: 0 };
     const o = st.overall.get(name) || { games: 0, wins: 0 };
-    const base = smooth(o.wins, o.games, 60);                 // overall in this bracket
-    const wr = smooth(m.wins, m.games, 40, base);             // on this map, shrunk to overall
+    let base = smooth(o.wins, o.games, 60);                   // overall in this bracket + meta
+    // Early in a new meta, start from how the brawler did on this map last meta.
+    const pm = st.prevMap && st.prevMap.get(name);
+    if (pm && pm.games) base = smooth(pm.wins, pm.games, 40, base);
+    const wr = smooth(m.wins, m.games, 40, base);             // on this map, shrunk toward that
     const pickRate = st.mapBattles ? m.games / st.mapBattles : 0;
-    return { games: m.games, rawWr: m.games ? m.wins / m.games : null, wr, base, pickRate };
+    return { games: m.games, prevGames: pm?.games || 0, rawWr: m.games ? m.wins / m.games : null, wr, base, pickRate };
   }
   dataPair(kind, a, b) {
     const st = this.stats; if (!st) return null;
@@ -132,8 +135,9 @@ export class Engine {
       // map strength
       const hm = this.heurMap(b, map);
       const dm = this.dataMap(b.name);
-      if (dm && dm.games) {
-        const conf = dm.games / (dm.games + 60);
+      if (dm && (dm.games || dm.prevGames)) {
+        const n = dm.games + dm.prevGames * 0.5;
+        const conf = n / (n + 60);
         score += conf * (dm.wr - 0.5) + (1 - conf) * hm.s;
         games = dm.games;
         if (dm.wr - 0.5 > .02) reasons.push(`${(dm.wr * 100).toFixed(1)}% win rate here`);

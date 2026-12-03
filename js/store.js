@@ -1,6 +1,6 @@
 // Supabase access. The publishable key is safe to ship in the browser:
 // row-level security only allows reading game data/stats and saving drafts.
-import { BRAWLERS, MAPS, COUNTERS } from './data.js?v=10';
+import { BRAWLERS, MAPS, COUNTERS } from './data.js?v=11';
 
 export const SUPABASE_URL = 'https://vqeawerdldxtdzjlzkmn.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_Ljk7D4vYS9DN7sM50W1LOg_JPJfzi8R';
@@ -30,32 +30,35 @@ async function all(query) {
 
 export async function loadGameData() {
   try {
-    const [brawlers, maps, counters] = await Promise.all([
-      all(sb => sb.from('brawlers').select('name,class,range,tags').order('name')),
+    const [brawlers, maps, counters, metas] = await Promise.all([
+      all(sb => sb.from('brawlers').select('name,class,range,tags,released').eq('released', true).order('name')),
       all(sb => sb.from('maps').select('name,mode,openness,in_ranked').eq('in_ranked', true).order('mode').order('name')),
       all(sb => sb.from('counters').select('brawler,beats,weight')),
+      all(sb => sb.from('metas').select('id,name,starts_at').order('starts_at', { ascending: false })),
     ]);
     if (!brawlers.length || !maps.length) throw new Error('empty');
-    return { brawlers, maps, counters, live: true };
+    return { brawlers, maps, counters, metas, live: true };
   } catch (e) {
     console.warn('Supabase unavailable, using bundled data', e);
     return {
       brawlers: BRAWLERS.map(([name, cls, range, tags]) => ({ name, class: cls, range, tags })).sort((a, b) => a.name.localeCompare(b.name)),
       maps: MAPS.map(([name, mode, openness]) => ({ name, mode, openness, in_ranked: true })),
       counters: COUNTERS.map(([brawler, beats, weight]) => ({ brawler, beats, weight })),
+      metas: [],
       live: false,
     };
   }
 }
 
 const bracketCache = new Map();
-// Per-bracket map stats (all maps) + overall per-brawler totals.
-async function bracketStats(bracket) {
-  if (bracketCache.has(bracket)) return bracketCache.get(bracket);
+// Per-meta, per-bracket map stats (all maps) + overall per-brawler totals.
+async function bracketStats(meta, bracket) {
+  const key = `${meta}|${bracket}`;
+  if (bracketCache.has(key)) return bracketCache.get(key);
   const p = (async () => {
     const [rows, totals] = await Promise.all([
-      all(sb => sb.from('agg_map').select('map_name,brawler,games,wins').eq('bracket', bracket)),
-      all(sb => sb.from('agg_map_total').select('map_name,battles').eq('bracket', bracket)),
+      all(sb => sb.from('m_map').select('map_name,brawler,games,wins').eq('meta_id', meta).eq('bracket', bracket)),
+      all(sb => sb.from('m_map_total').select('map_name,battles').eq('meta_id', meta).eq('bracket', bracket)),
     ]);
     const overall = new Map();
     for (const r of rows) {
@@ -64,43 +67,45 @@ async function bracketStats(bracket) {
     }
     return { rows, totals: new Map(totals.map(t => [t.map_name, t.battles])), overall };
   })();
-  bracketCache.set(bracket, p);
-  p.catch(() => bracketCache.delete(bracket));
+  bracketCache.set(key, p);
+  p.catch(() => bracketCache.delete(key));
   return p;
 }
 
 const pairCache = new Map();
-async function pairs(kind, bracket, names) {
+async function pairs(kind, meta, bracket, names) {
   const col = kind === 'vs' ? 'enemy' : 'ally';
-  const table = kind === 'vs' ? 'agg_vs' : 'agg_with';
+  const table = kind === 'vs' ? 'm_vs' : 'm_with';
   const out = new Map();
   const need = [];
   for (const n of names) {
-    const key = `${kind}|${bracket}|${n}`;
+    const key = `${kind}|${meta}|${bracket}|${n}`;
     if (pairCache.has(key)) for (const [k, v] of pairCache.get(key)) out.set(k, v);
     else need.push(n);
   }
   if (need.length) {
-    const rows = await all(sb => sb.from(table).select(`brawler,${col},games,wins`).eq('bracket', bracket).in(col, need));
+    const rows = await all(sb => sb.from(table).select(`brawler,${col},games,wins`).eq('meta_id', meta).eq('bracket', bracket).in(col, need));
     const per = new Map(need.map(n => [n, new Map()]));
     for (const r of rows) {
       const k = `${r.brawler}|${r[col]}`;
       const v = { games: r.games, wins: r.wins };
       per.get(r[col]).set(k, v); out.set(k, v);
     }
-    for (const [n, m] of per) pairCache.set(`${kind}|${bracket}|${n}`, m);
+    for (const [n, m] of per) pairCache.set(`${kind}|${meta}|${bracket}|${n}`, m);
   }
   return out;
 }
 
-// Everything the engine needs for one draft position.
-export async function statsFor(bracket, mapName, allNames) {
+// Everything the engine needs for one draft position. `prevMeta` (optional) is the meta
+// before this one: its numbers are used as a starting point while a new meta has few games.
+export async function statsFor(meta, prevMeta, bracket, mapName, allNames) {
   try {
-    const b = await bracketStats(bracket);
-    const map = new Map();
-    for (const r of b.rows) if (r.map_name === mapName) map.set(r.brawler, { games: r.games, wins: r.wins });
-    const [vs, withs] = await Promise.all([pairs('vs', bracket, allNames), pairs('with', bracket, allNames)]);
-    return { map, mapBattles: b.totals.get(mapName) || 0, overall: b.overall, vs, with: withs };
+    if (!meta) return null;
+    const [b, pb] = await Promise.all([bracketStats(meta, bracket), prevMeta ? bracketStats(prevMeta, bracket).catch(() => null) : null]);
+    const pick = (src) => { const m = new Map(); if (src) for (const r of src.rows) if (r.map_name === mapName) m.set(r.brawler, { games: r.games, wins: r.wins }); return m; };
+    const [vs, withs] = await Promise.all([pairs('vs', meta, bracket, allNames), pairs('with', meta, bracket, allNames)]);
+    return { map: pick(b), mapBattles: b.totals.get(mapName) || 0, overall: b.overall, vs, with: withs,
+             prevMap: pb ? pick(pb) : null, prevOverall: pb ? pb.overall : null };
   } catch (e) {
     console.warn('stats unavailable', e);
     return null;
@@ -110,9 +115,9 @@ export async function statsFor(bracket, mapName, allNames) {
 // Drop cached stats so the next read fetches fresh numbers.
 export function clearStatsCache() { bracketCache.clear(); pairCache.clear(); }
 
-export async function dataStatus() {
+export async function dataStatus(meta) {
   try {
-    const { data, error } = await (await db()).rpc('data_status');
+    const { data, error } = await (await db()).rpc('meta_status', { p_meta: meta ?? null });
     if (error) return [];
     return data;
   } catch { return []; }
