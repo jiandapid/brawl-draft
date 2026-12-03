@@ -1,30 +1,53 @@
 name: Collect ranked stats
 
+# GitHub's cron timer is unreliable on new repos, so each run collects in rounds for
+# about 5 hours and then starts the next run itself. The cron below is only a backup
+# that restarts the chain if it ever stops. The concurrency group keeps it to one
+# running + one waiting run at most.
 on:
   schedule:
-    - cron: '17 * * * *'   # every hour
+    - cron: '17 */2 * * *'
   workflow_dispatch:
     inputs:
       max_players:
-        description: Players to crawl this run
+        description: Players to crawl per round
         default: '1200'
+      rounds:
+        description: Rounds per run (20 minutes apart)
+        default: '15'
 
 concurrency:
   group: collect
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Collect
+      - name: Collect in rounds
         env:
           BS_API_KEY: ${{ secrets.BS_API_KEY }}
           INGEST_KEY: ${{ secrets.INGEST_KEY }}
           MAX_PLAYERS: ${{ github.event.inputs.max_players || '1200' }}
-        run: node collector/collect.mjs
+          ROUNDS: ${{ github.event.inputs.rounds || '15' }}
+        run: |
+          for i in $(seq 1 "$ROUNDS"); do
+            echo "::group::Round $i of $ROUNDS ($(date -u +%H:%M) UTC)"
+            node collector/collect.mjs || echo "Round $i failed, continuing"
+            echo "::endgroup::"
+            if [ "$i" -lt "$ROUNDS" ]; then sleep 1200; fi
+          done
+      - name: Start the next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run collect.yml --ref main -R "$GITHUB_REPOSITORY"
